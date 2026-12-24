@@ -69,10 +69,10 @@
     while (!total || n < total) {
       try {
         var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 20000);
-        var r = await fetch('demo.bin?v=6', { signal: stop.signal, cache: tries ? 'no-store' : 'default', headers: n ? { Range: 'bytes=' + n + '-' } : {} });
+        var r = await fetch('demo.bin?v=7', { signal: stop.signal, cache: tries ? 'no-store' : 'default', headers: n ? { Range: 'bytes=' + n + '-' } : {} });
         if (!r.ok) throw Error('load');
         if (r.status !== 206) { bits = []; n = 0; }
-        total = 5593498;
+        total = 5617118;
         var reader = r.body.getReader(), part;
         while (!(part = await reader.read()).done) {
           clearTimeout(timer); timer = setTimeout(function () { stop.abort(); }, 20000);
