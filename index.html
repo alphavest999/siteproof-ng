@@ -46,8 +46,13 @@
 // after the # of a private link, unlocks it in the visitor's own browser.
 (function () {
   var $ = function (id) { return document.getElementById(id); }, KEY = 'siteproof-pass', file = null;
-  // Spaces, hyphens, capitals and a copied "Password:" label make no difference.
-  function clean(s) { return s.toLowerCase().replace(/^\W*password\W+/, '').replace(/[^a-z0-9]/g, ''); }
+  // Spaces, hyphens and capitals make no difference. If a whole link or sentence
+  // was pasted, the password (four words and a number) is picked out of it.
+  function clean(s) {
+    s = s.toLowerCase(); s = s.slice(s.indexOf('#') + 1).replace(/^\W*password\W+/, '');
+    var m = s.match(/(?:[a-z]+[^a-z0-9]+){3}[a-z]+[^a-z0-9]*\d\d(?!\d)/);
+    return (m ? m[0] : s).replace(/[^a-z0-9]/g, '');
+  }
 
   async function load() {
     if (file) return file;
@@ -84,7 +89,8 @@
     try { await unlock(pw); } catch (e) {
       try { sessionStorage.removeItem(KEY); } catch (x) {}
       $('go').disabled = false; $('bar').hidden = true;
-      $('msg').textContent = e.message === 'password' ? 'That password is not right. Check it and try again.'
+      $('msg').textContent = /^ember/.test(pw) ? 'That is an old password. Use the newest one you were sent.'
+        : e.message === 'password' ? 'That password is not right. It is four words and a two-digit number.'
         : 'The demo did not load. Check your connection, or try another browser.';
     }
   }
@@ -94,6 +100,8 @@
     var pw = clean($('pw').value);
     if (pw) start(pw); else $('msg').textContent = 'Enter the password you were sent.';
   });
+  // A private link pasted over this page changes only the part after the #.
+  window.addEventListener('hashchange', function () { var pw = clean(location.hash); if (pw && !$('go').disabled) start(pw); });
   var saved = '';
   try { saved = sessionStorage.getItem(KEY) || ''; } catch (e) {}
   var first = clean(location.hash) || saved;
