@@ -45,9 +45,17 @@
 // demo.bin holds the whole demo, encrypted. The password, typed here or carried
 // after the # of a private link, unlocks it in the visitor's own browser.
 (function () {
-  var $ = function (id) { return document.getElementById(id); }, KEY = 'siteproof-pass', file = null;
+  var $ = function (id) { return document.getElementById(id); }, KEY = 'siteproof-pass', file = null, opened = false;
   // Spaces, hyphens and capitals make no difference. If a whole link or sentence
   // was pasted, the password (four words and a number) is picked out of it.
+  // If the demo ever breaks in someone's browser, say so on screen instead of going quiet.
+  window.addEventListener('error', function (e) {
+    if (!opened || !e.message || $('oops')) return;
+    var box = document.createElement('p'); box.id = 'oops';
+    box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9;margin:0;padding:14px 18px;background:#a32014;color:#fff;font:600 16px/1.4 system-ui,sans-serif';
+    box.textContent = 'The demo stopped working in this browser. Please send a screenshot of this message: ' + e.message + ' (' + navigator.userAgent.split(' ').slice(-3).join(' ') + ')';
+    document.body.appendChild(box);
+  });
   function clean(s) {
     s = s.toLowerCase(); s = s.slice(s.indexOf('#') + 1).replace(/^\W*password\W+/, '');
     var m = s.match(/(?:[a-z]+[^a-z0-9]+){3}[a-z]+[^a-z0-9]*\d\d(?!\d)/);
@@ -56,7 +64,7 @@
 
   async function load() {
     if (file) return file;
-    var r = await fetch('demo.bin?v=2');
+    var r = await fetch('demo.bin?v=3');
     if (!r.ok) throw Error('load');
     var total = 10040000, reader = r.body.getReader(), bits = [], n = 0, part;
     while (!(part = await reader.read()).done) {
@@ -81,7 +89,16 @@
       at += f[1];
     });
     try { sessionStorage.setItem(KEY, pw); } catch (e) {}
-    document.open(); document.write(html); document.close();
+    // Put the demo into this page as ordinary content, then run its script.
+    var demo = new DOMParser().parseFromString(html, 'text/html');
+    document.title = demo.title;
+    document.head.querySelectorAll('style').forEach(function (e) { e.remove(); });
+    demo.head.querySelectorAll('style, link[rel=stylesheet]').forEach(function (e) { document.head.appendChild(document.importNode(e, true)); });
+    var code = demo.body.querySelector('script'), run = document.createElement('script');
+    run.textContent = code.textContent; code.remove();
+    document.body.replaceChildren.apply(document.body, Array.from(demo.body.childNodes).map(function (n) { return document.importNode(n, true); }));
+    document.body.appendChild(run);
+    window.scrollTo(0, 0); opened = true;
   }
 
   async function start(pw) {
@@ -101,7 +118,7 @@
     if (pw) start(pw); else $('msg').textContent = 'Enter the password you were sent.';
   });
   // A private link pasted over this page changes only the part after the #.
-  window.addEventListener('hashchange', function () { var pw = clean(location.hash); if (pw && !$('go').disabled) start(pw); });
+  window.addEventListener('hashchange', function () { if (opened) return; var pw = clean(location.hash); if (pw && !$('go').disabled) start(pw); });
   var saved = '';
   try { saved = sessionStorage.getItem(KEY) || ''; } catch (e) {}
   var first = clean(location.hash) || saved;
