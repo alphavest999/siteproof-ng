@@ -69,10 +69,10 @@
     while (!total || n < total) {
       try {
         var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 20000);
-        var r = await fetch('demo.bin?v=4', { signal: stop.signal, cache: tries ? 'no-store' : 'default', headers: n ? { Range: 'bytes=' + n + '-' } : {} });
+        var r = await fetch('demo.bin?v=5', { signal: stop.signal, cache: tries ? 'no-store' : 'default', headers: n ? { Range: 'bytes=' + n + '-' } : {} });
         if (!r.ok) throw Error('load');
         if (r.status !== 206) { bits = []; n = 0; }
-        total = 5593413;
+        total = 5593489;
         var reader = r.body.getReader(), part;
         while (!(part = await reader.read()).done) {
           clearTimeout(timer); timer = setTimeout(function () { stop.abort(); }, 20000);
@@ -112,8 +112,9 @@
     var code = demo.body.querySelector('script'), run = document.createElement('script');
     run.textContent = code.textContent; code.remove();
     document.body.replaceChildren.apply(document.body, Array.from(demo.body.childNodes).map(function (n) { return document.importNode(n, true); }));
+    opened = true;
     document.body.appendChild(run);
-    window.scrollTo(0, 0); opened = true;
+    window.scrollTo(0, 0);
   }
 
   async function start(pw) {
