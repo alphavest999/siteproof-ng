@@ -56,7 +56,7 @@
 
   async function load() {
     if (file) return file;
-    var r = await fetch('demo.bin');
+    var r = await fetch('demo.bin?v=2');
     if (!r.ok) throw Error('load');
     var total = 10040000, reader = r.body.getReader(), bits = [], n = 0, part;
     while (!(part = await reader.read()).done) {
