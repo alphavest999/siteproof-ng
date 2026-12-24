@@ -64,11 +64,26 @@
 
   async function load() {
     if (file) return file;
-    var r = await fetch('demo.bin?v=3');
-    if (!r.ok) throw Error('load');
-    var total = 10040000, reader = r.body.getReader(), bits = [], n = 0, part;
-    while (!(part = await reader.read()).done) {
-      bits.push(part.value); n += part.value.length; $('bar').value = Math.min(1, n / total);
+    // A dropped connection carries on from where it stopped instead of failing.
+    var bits = [], n = 0, total = 0, tries = 0;
+    while (!total || n < total) {
+      try {
+        var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 20000);
+        var r = await fetch('demo.bin?v=4', { signal: stop.signal, cache: tries ? 'no-store' : 'default', headers: n ? { Range: 'bytes=' + n + '-' } : {} });
+        if (!r.ok) throw Error('load');
+        if (r.status !== 206) { bits = []; n = 0; }
+        total = 5593413;
+        var reader = r.body.getReader(), part;
+        while (!(part = await reader.read()).done) {
+          clearTimeout(timer); timer = setTimeout(function () { stop.abort(); }, 20000);
+          bits.push(part.value); n += part.value.length; tries = 0; $('bar').value = Math.min(1, n / total);
+        }
+        if (n < total) throw Error('load');
+      } catch (e) {
+        if (++tries > 6) throw Error('load');
+        $('msg').textContent = 'The connection dropped. Carrying on…';
+        await new Promise(function (ok) { setTimeout(ok, 700 * tries); });
+      } finally { clearTimeout(timer); }
     }
     return file = new Uint8Array(await new Blob(bits).arrayBuffer());
   }
@@ -85,7 +100,7 @@
     window.IMG = {};
     JSON.parse(text(4, n)).forEach(function (f) {
       if (f[0] === 'index.html') html = text(at, f[1]);
-      else window.IMG[f[0]] = URL.createObjectURL(new Blob([new Uint8Array(out, at, f[1])], { type: 'image/jpeg' }));
+      else window.IMG[f[0]] = URL.createObjectURL(new Blob([new Uint8Array(out, at, f[1])], { type: 'image/webp' }));
       at += f[1];
     });
     try { sessionStorage.setItem(KEY, pw); } catch (e) {}
